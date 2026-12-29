@@ -1,0 +1,145 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Tienda</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f8;color:#171923;font-family:Arial,sans-serif}
+header{background:#10131d;color:white;padding:22px 16px}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px}
+.logo span{color:#42b9ff}
+header p{color:#c6c9d3;margin-bottom:0}
+nav{background:#1b2030;padding:13px;display:flex;gap:15px;justify-content:center;color:white}
+nav a{color:white;text-decoration:none}
+main{max-width:1000px;margin:auto;padding:18px}
+h2{margin-top:25px}
+.search{width:100%;padding:15px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+.categories{display:flex;gap:9px;overflow:auto;margin:15px 0}
+.categories button{padding:10px 16px;border:0;border-radius:20px;background:white;white-space:nowrap}
+.categories button.active{background:#171d30;color:white}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:13px}
+.card{background:white;border-radius:13px;padding:13px;box-shadow:0 2px 8px #0000000c}
+.photo{height:125px;background:#edf0f5;border-radius:9px;display:grid;place-items:center;font-size:42px}
+.card h3{font-size:15px}
+.price{font-weight:bold;color:#0879c9}
+.card button,.action{background:#0879c9;color:white;border:0;padding:12px;border-radius:9px;width:100%;font-weight:bold}
+.panel{background:white;border-radius:13px;padding:17px;margin-top:22px}
+input,select{padding:12px;border:1px solid #ddd;border-radius:8px;width:100%;margin:7px 0}
+.whatsapp{background:#159b56;color:white;text-decoration:none;padding:15px;display:block;text-align:center;border-radius:10px;font-weight:bold;margin-top:12px}
+footer{text-align:center;background:#10131d;color:white;padding:25px;margin-top:35px}
+.muted{color:#777;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">FIX LOCKS <span>CELLS</span></div>
+ <p>Tu tienda de tecnología y accesorios</p>
+</header>
+<nav>
+ <a href="#catalogo">Catálogo</a>
+ <a href="#carrito">Mi carrito 🛒</a>
+ <a href="#contacto">Contacto</a>
+</nav>
+<main>
+ <h2>Encuentra lo que buscas</h2>
+ <input class="search" id="search" placeholder="Buscar productos..." oninput="render()">
+ <div class="categories">
+  <button class="active" onclick="category('Todos',this)">Todos</button>
+  <button onclick="category('Celulares',this)">Celulares</button>
+  <button onclick="category('Accesorios',this)">Accesorios</button>
+  <button onclick="category('Refacciones',this)">Refacciones</button>
+ </div>
+ <h2 id="catalogo">Nuestros productos</h2>
+ <div class="products" id="products"></div>
+ <section class="panel" id="carrito">
+  <h2>🛒 Mi carrito</h2>
+  <div id="cart">Tu carrito está vacío.</div>
+  <h3 id="total">Total: $0 MXN</h3>
+  <label>Forma de entrega</label>
+  <select id="delivery">
+   <option>Recoger en local</option>
+   <option>Repartidor local</option>
+   <option>Envío por paquetería</option>
+  </select>
+  <p class="muted">El costo de envío se confirma según destino y paquetería.</p>
+  <button class="action" onclick="checkout()">Continuar por WhatsApp</button>
+ </section>
+ <section class="panel" id="contacto">
+  <h2>¿Necesitas ayuda?</h2>
+  <p>Comunícate con FIX LOCKS CELLS.</p>
+  <a class="whatsapp" href="https://wa.me/526642742078">Contactar por WhatsApp</a>
+ </section>
+</main>
+<footer>
+ <strong>FIX LOCKS CELLS</strong>
+ <p>Gracias por tu preferencia.</p>
+ <small>© 2026 FIX LOCKS CELLS</small>
+</footer>
+<script>
+// Agrega tus productos dentro de esta lista.
+// Ejemplo:
+// {name:"Cargador",price:150,category:"Accesorios",emoji:"🔌"}
+
+const inventory = [];
+
+let cart=[];
+let selected="Todos";
+
+function category(c,btn){
+ selected=c;
+ document.querySelectorAll('.categories button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');
+ render();
+}
+
+function render(){
+ const q=document.getElementById('search').value.toLowerCase();
+ const list=inventory.filter(p=>
+ (selected==="Todos"||p.category===selected)&&
+ p.name.toLowerCase().includes(q)
+ );
+ document.getElementById('products').innerHTML=list.length?
+ list.map((p,i)=>`
+ <div class="card">
+ <div class="photo">${p.emoji||"📱"}</div>
+ <h3>${p.name}</h3>
+ <p class="price">$${p.price.toLocaleString('es-MX')} MXN</p>
+ <button onclick="add('${p.name.replace(/'/g,"\\'")}',${p.price})">Agregar al carrito</button>
+ </div>`).join(''):
+ '<div class="panel"><h3>Próximamente</h3><p>Estamos preparando nuestro catálogo. ¡Muy pronto encontrarás nuestros productos aquí!</p></div>';
+}
+
+function add(name,price){
+ cart.push({name,price});
+ updateCart();
+}
+
+function updateCart(){
+ document.getElementById('cart').innerHTML=cart.length?
+ cart.map((p,i)=>`<p>${p.name} - $${p.price} <button onclick="removeItem(${i})">Quitar</button></p>`).join(''):
+ 'Tu carrito está vacío.';
+ document.getElementById('total').innerText='Total: $'+cart.reduce((s,p)=>s+p.price,0).toLocaleString('es-MX')+' MXN';
+}
+
+function removeItem(i){
+ cart.splice(i,1);
+ updateCart();
+}
+
+function checkout(){
+ if(!cart.length){alert('Agrega productos primero.');return;}
+ const items=cart.map(p=>p.name+' $'+p.price).join('%0A');
+ const total=cart.reduce((s,p)=>s+p.price,0);
+ const delivery=document.getElementById('delivery').value;
+ const msg='Hola FIX LOCKS CELLS, quiero hacer este pedido:%0A'+items+
+ '%0ATotal: $'+total+' MXN%0AEntrega: '+encodeURIComponent(delivery);
+ window.open('https://wa.me/526642742078?text='+msg,'_blank');
+}
+
+render();
+</script>
+</body>
+</html>
