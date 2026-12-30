@@ -487,5 +487,251 @@ document.getElementById("buscar")
 
 cargar();
 </script>
+ 
+<style>
+.foto-panel{
+  background:#0f172a;
+  border:1px dashed #475569;
+  border-radius:12px;
+  padding:15px;
+  margin-top:15px;
+}
+.foto-preview{
+  display:block;
+  max-width:100%;
+  max-height:260px;
+  margin:12px auto;
+  border-radius:10px;
+  object-fit:contain;
+}
+.foto-camara{
+  background:#475569;
+  color:white;
+}
+</style>
+
+<script>
+(()=>{
+  const campo = document.querySelector(
+    'input[name="imagen"]'
+  );
+
+  const panel = document.createElement("div");
+  panel.className = "foto-panel";
+
+  panel.innerHTML = `
+    <label>Fotografia del producto</label>
+
+    <img id="fotoPreview"
+      class="foto-preview" hidden
+      alt="Fotografia del producto">
+
+    <input id="fotoGaleria"
+      type="file" accept="image/*" hidden>
+
+    <input id="fotoCamara"
+      type="file" accept="image/*"
+      capture="environment" hidden>
+
+    <button type="button" id="btnGaleria">
+      Seleccionar de la galeria
+    </button>
+
+    <button type="button" id="btnCamara"
+      class="foto-camara">
+      Tomar fotografia
+    </button>
+
+    <p id="fotoEstado" role="status"></p>
+  `;
+
+  campo.parentElement.appendChild(panel);
+
+  const galeria =
+    document.getElementById("fotoGaleria");
+
+  const camara =
+    document.getElementById("fotoCamara");
+
+  const preview =
+    document.getElementById("fotoPreview");
+
+  const estado =
+    document.getElementById("fotoEstado");
+
+  const btnGaleria =
+    document.getElementById("btnGaleria");
+
+  const btnCamara =
+    document.getElementById("btnCamara");
+
+  btnGaleria.onclick = ()=>{
+    if(!ocupado && conectado) galeria.click();
+  };
+
+  btnCamara.onclick = ()=>{
+    if(!ocupado && conectado) camara.click();
+  };
+
+  function actualizarVista(){
+    const url = campo.value.trim();
+
+    try{
+      const enlace = new URL(url);
+
+      if(enlace.protocol !== "https:"){
+        throw new Error();
+      }
+
+      preview.src = enlace.href;
+      preview.hidden = false;
+
+    }catch{
+      preview.hidden = true;
+      preview.removeAttribute("src");
+    }
+  }
+
+  preview.onerror = ()=>{
+    preview.hidden = true;
+  };
+
+  async function comprimir(archivo){
+    const imagen = await createImageBitmap(archivo);
+
+    try{
+      const escala = Math.min(
+        1,
+        1200 / Math.max(imagen.width, imagen.height)
+      );
+
+      const canvas = document.createElement("canvas");
+
+      canvas.width = Math.max(
+        1, Math.round(imagen.width * escala)
+      );
+
+      canvas.height = Math.max(
+        1, Math.round(imagen.height * escala)
+      );
+
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      ctx.drawImage(
+        imagen,0,0,canvas.width,canvas.height
+      );
+
+      return await new Promise((resolve,reject)=>{
+        canvas.toBlob(blob=>{
+          if(blob) resolve(blob);
+          else reject(new Error(
+            "No se pudo comprimir la imagen"
+          ));
+        },"image/jpeg",0.82);
+      });
+
+    }finally{
+      imagen.close();
+    }
+  }
+
+  async function subir(archivo){
+    if(!archivo || ocupado || !conectado) return;
+
+    if(archivo.size > 25 * 1024 * 1024){
+      estado.className = "error";
+      estado.textContent = "Imagen demasiado grande";
+      return;
+    }
+
+    bloquear(true);
+
+    btnGaleria.disabled = true;
+    btnCamara.disabled = true;
+
+    estado.className = "";
+    estado.textContent = "Preparando fotografia...";
+
+    try{
+      const foto = await comprimir(archivo);
+
+      estado.textContent = "Subiendo fotografia...";
+
+      const respuesta = await fetch("/api/fotos",{
+        method:"POST",
+        credentials:"same-origin",
+        headers:{
+          "Content-Type":"image/jpeg"
+        },
+        body:foto
+      });
+
+      const resultado = await respuesta.json();
+
+      if(!respuesta.ok || !resultado.ok){
+        throw new Error(
+          resultado.error || "Error al subir fotografia"
+        );
+      }
+
+      campo.value = resultado.url;
+
+      actualizarVista();
+
+      estado.className = "ok";
+      estado.textContent =
+        "Fotografia subida. Guarda el producto.";
+
+    }catch(error){
+      estado.className = "error";
+      estado.textContent =
+        error.message || "No se pudo subir la fotografia";
+
+    }finally{
+      bloquear(false);
+
+      btnGaleria.disabled = false;
+      btnCamara.disabled = false;
+
+      galeria.value = "";
+      camara.value = "";
+    }
+  }
+
+  galeria.onchange = ()=>{
+    subir(galeria.files[0]);
+  };
+
+  camara.onchange = ()=>{
+    subir(camara.files[0]);
+  };
+
+  campo.addEventListener("input",actualizarVista);
+
+  formulario.addEventListener("reset",()=>{
+    setTimeout(()=>{
+      actualizarVista();
+      estado.textContent = "";
+    },0);
+  });
+
+  const editarOriginal = editarProducto;
+
+  editarProducto = function(id){
+    if(ocupado || !conectado) return;
+
+    editarOriginal(id);
+    actualizarVista();
+    estado.textContent = "";
+  };
+
+  actualizarVista();
+
+})();
+</script>
+
 </body>
 </html>
