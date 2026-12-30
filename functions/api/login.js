@@ -6,11 +6,22 @@ import {
   cerrarSesion
 } from "../../lib/auth.js";
 
+import {
+  clavesIntentos,
+  reservarIntento,
+  limpiarIntentos,
+  limpiarIntentosAntiguos
+} from "../../lib/intentos.js";
+
 export async function onRequestPost(context) {
 
   const { request, env } = context;
 
-  const json = (data, status = 200, cookie = null) => {
+  const json = (
+    data,
+    status = 200,
+    cookie = null
+  ) => {
 
     const headers = {
       "Cache-Control": "no-store"
@@ -57,6 +68,22 @@ export async function onRequestPost(context) {
       }, 401);
     }
 
+    const claves = await clavesIntentos(
+      request,
+      usuario
+    );
+
+    const permitido = await reservarIntento(
+      env,
+      claves
+    );
+
+    if (!permitido) {
+      return json({
+        error: "Demasiados intentos. Espera hasta 15 minutos."
+      }, 429);
+    }
+
     const empleado = await env.DB.prepare(`
       SELECT
         id,
@@ -86,6 +113,8 @@ export async function onRequestPost(context) {
       }, 401);
     }
 
+    await limpiarIntentos(env, claves);
+
     await cerrarSesion(request, env);
 
     const token = await crearSesion(
@@ -98,6 +127,11 @@ export async function onRequestPost(context) {
       SET ultimo_acceso = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(empleado.id).run();
+
+    context.waitUntil(
+      limpiarIntentosAntiguos(env)
+        .catch(error => console.error(error))
+    );
 
     return json({
       success: true,
