@@ -1,0 +1,417 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Empleados</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#0f172a;
+color:#f1f5f9;
+font-family:Arial,sans-serif
+}
+header{
+background:#020617;
+padding:22px;
+border-bottom:2px solid #38bdf8
+}
+h1{color:#38bdf8;font-size:24px;margin:0}
+h2{font-size:20px}
+main{max-width:1000px;margin:auto;padding:16px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+a{color:#38bdf8;text-decoration:none}
+.resumen{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:10px
+}
+.tarjeta,.panel,.empleado{
+background:#1e293b;
+border:1px solid #334155;
+border-radius:12px;
+padding:16px;
+margin-bottom:14px
+}
+.tarjeta{text-align:center}
+.numero{font-size:28px;color:#38bdf8;font-weight:bold}
+label{display:block;margin-top:12px}
+input{
+width:100%;
+padding:13px;
+margin-top:6px;
+background:#0f172a;
+color:white;
+border:1px solid #475569;
+border-radius:8px;
+font-size:16px
+}
+button{
+padding:13px;
+border:0;
+border-radius:8px;
+font-weight:bold;
+cursor:pointer;
+font-size:14px
+}
+button:disabled{opacity:.5}
+.principal{
+background:#38bdf8;
+color:#0f172a;
+width:100%;
+margin-top:18px
+}
+.verde{background:#22c55e;color:#052e16}
+.rojo{background:#ef4444;color:white}
+.amarillo{background:#facc15;color:#422006}
+.acciones{display:flex;gap:8px;flex-wrap:wrap}
+.activo{color:#4ade80}
+.inactivo{color:#f87171}
+.muted{color:#94a3b8;font-size:13px}
+#mensaje{padding:12px;overflow-wrap:anywhere}
+dialog{
+background:#1e293b;
+color:white;
+border:1px solid #475569;
+border-radius:12px;
+width:90%;
+max-width:420px
+}
+dialog::backdrop{background:#000b}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>FIX LOCKS CELLS</h1>
+<p>Administración de empleados</p>
+
+<nav>
+<a href="/admin.html">Inventario</a>
+<a href="/admin-ventas.html">Punto de venta</a>
+<a href="/">Tienda pública</a>
+</nav>
+</header>
+
+<main>
+
+<div class="resumen">
+<div class="tarjeta">
+<div class="numero" id="total">0</div>
+Total
+</div>
+
+<div class="tarjeta">
+<div class="numero" id="activos">0</div>
+Activos
+</div>
+
+<div class="tarjeta">
+<div class="numero" id="inactivos">0</div>
+Inactivos
+</div>
+</div>
+
+<section class="panel">
+<h2>Registrar nuevo empleado</h2>
+
+<form id="formulario">
+
+<label>Nombre completo</label>
+<input id="nombre" required minlength="2"
+maxlength="100">
+
+<label>Nombre de usuario</label>
+<input id="usuario" required minlength="3"
+maxlength="40" autocomplete="off"
+pattern="[a-zA-Z0-9_.-]{3,40}">
+
+<label>Contraseña</label>
+<input id="password" type="password"
+required minlength="12" maxlength="128"
+autocomplete="new-password">
+
+<p class="muted">
+Mínimo 12 caracteres.
+</p>
+
+<button class="principal" type="submit">
+Registrar empleado
+</button>
+
+</form>
+</section>
+
+<p id="mensaje" role="status"></p>
+
+<h2>Empleados registrados</h2>
+<div id="lista">Cargando empleados...</div>
+
+</main>
+
+<dialog id="modal">
+<form id="formPassword">
+
+<h2>Cambiar contraseña</h2>
+
+<input id="empleadoId" type="hidden">
+
+<label>Nueva contraseña</label>
+<input id="nuevaPassword" type="password"
+required minlength="12" maxlength="128"
+autocomplete="new-password">
+
+<button class="principal" type="submit">
+Guardar contraseña
+</button>
+
+<button type="button" id="cancelar"
+style="margin-top:10px">
+Cancelar
+</button>
+
+</form>
+</dialog>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+function mensaje(texto,error=false){
+$("mensaje").textContent=texto;
+$("mensaje").style.color=
+error?"#f87171":"#4ade80";
+}
+
+async function api(metodo="GET",datos){
+
+const opciones={
+method:metodo,
+credentials:"same-origin",
+cache:"no-store",
+headers:{"Content-Type":"application/json"}
+};
+
+if(datos!==undefined){
+opciones.body=JSON.stringify(datos);
+}
+
+const respuesta=await fetch(
+"/api/empleados",opciones
+);
+
+const resultado=await respuesta.json();
+
+if(!respuesta.ok){
+throw new Error(
+resultado.error||"Error de conexión"
+);
+}
+
+return resultado;
+}
+
+function elemento(tag,texto,clase){
+const e=document.createElement(tag);
+e.textContent=texto;
+if(clase)e.className=clase;
+return e;
+}
+
+async function cargar(){
+
+try{
+
+const empleados=await api();
+
+if(!Array.isArray(empleados)){
+throw new Error("Respuesta no válida");
+}
+
+$("total").textContent=empleados.length;
+
+$("activos").textContent=
+empleados.filter(e=>e.activo===1).length;
+
+$("inactivos").textContent=
+empleados.filter(e=>e.activo===0).length;
+
+$("lista").replaceChildren();
+
+if(!empleados.length){
+$("lista").textContent=
+"No hay empleados registrados";
+return;
+}
+
+for(const e of empleados){
+
+const tarjeta=document.createElement("div");
+tarjeta.className="empleado";
+
+tarjeta.append(
+elemento("h2",e.nombre),
+elemento("p","Usuario: "+e.usuario),
+elemento("p","Rol: "+e.rol),
+elemento(
+"p",
+e.activo?"Activo":"Inactivo",
+e.activo?"activo":"inactivo"
+),
+elemento(
+"p",
+"Último acceso: "+(
+e.ultimo_acceso||"Sin acceso registrado"
+),
+"muted"
+)
+);
+
+const acciones=document.createElement("div");
+acciones.className="acciones";
+
+if(e.rol==="empleado"){
+
+const estado=elemento(
+"button",
+e.activo?"Desactivar":"Activar",
+e.activo?"rojo":"verde"
+);
+
+estado.onclick=async()=>{
+
+if(!confirm(
+(e.activo?"Desactivar":"Activar")+
+" la cuenta de "+e.nombre+"?"
+))return;
+
+estado.disabled=true;
+
+try{
+
+await api("PUT",{
+id:e.id,
+accion:"estado",
+activo:e.activo?0:1
+});
+
+mensaje("Estado actualizado");
+await cargar();
+
+}catch(error){
+mensaje(error.message,true);
+}finally{
+estado.disabled=false;
+}
+
+};
+
+const cambiar=elemento(
+"button",
+"Cambiar contraseña",
+"amarillo"
+);
+
+cambiar.onclick=()=>{
+$("empleadoId").value=e.id;
+$("nuevaPassword").value="";
+$("modal").showModal();
+};
+
+acciones.append(estado,cambiar);
+
+}
+
+tarjeta.appendChild(acciones);
+$("lista").appendChild(tarjeta);
+
+}
+
+}catch(error){
+$("lista").textContent=
+"No se pudieron cargar los empleados";
+mensaje(error.message,true);
+}
+
+}
+
+$("formulario").addEventListener(
+"submit",async evento=>{
+
+evento.preventDefault();
+
+const boton=evento.target.querySelector(
+"button[type=submit]"
+);
+
+boton.disabled=true;
+
+try{
+
+await api("POST",{
+nombre:$("nombre").value.trim(),
+usuario:$("usuario").value.trim(),
+password:$("password").value
+});
+
+evento.target.reset();
+
+mensaje("Empleado registrado correctamente");
+
+await cargar();
+
+}catch(error){
+mensaje(error.message,true);
+}finally{
+boton.disabled=false;
+}
+
+});
+
+$("formPassword").addEventListener(
+"submit",async evento=>{
+
+evento.preventDefault();
+
+const boton=evento.target.querySelector(
+"button[type=submit]"
+);
+
+boton.disabled=true;
+
+try{
+
+await api("PUT",{
+id:Number($("empleadoId").value),
+accion:"password",
+password:$("nuevaPassword").value
+});
+
+$("nuevaPassword").value="";
+$("modal").close();
+
+mensaje("Contraseña actualizada");
+await cargar();
+
+}catch(error){
+alert(error.message);
+}finally{
+boton.disabled=false;
+}
+
+});
+
+$("cancelar").onclick=()=>{
+$("nuevaPassword").value="";
+$("modal").close();
+};
+
+cargar();
+
+</script>
+</body>
+</html>
