@@ -1,1 +1,559 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Punto de venta</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:white;font-family:Arial,sans-serif}
+header{background:#111827;padding:22px;border-bottom:2px solid #38bdf8}
+h1{margin:0;font-size:24px}
+h1 span{color:#38bdf8}
+a{color:#38bdf8;text-decoration:none}
+nav{display:flex;gap:20px;flex-wrap:wrap}
+main{max-width:1200px;margin:auto;padding:16px}
+.card{background:#1e293b;padding:18px;border-radius:14px;margin-bottom:16px}
+.resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.dato{background:#0f172a;padding:16px;border-radius:10px}
+.dato strong{display:block;color:#38bdf8;font-size:24px;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+input,select,textarea{width:100%;padding:13px;border:1px solid #475569;border-radius:8px;background:#0f172a;color:white;font-size:16px}
+label{display:block;margin:12px 0 6px;color:#cbd5e1}
+button{background:#38bdf8;color:#0f172a;border:0;border-radius:8px;padding:12px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.verde{background:#16a34a;color:white;width:100%;font-size:18px;padding:16px;margin-top:18px}
+.rojo{background:#991b1b;color:white}
+.producto{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #475569}
+.info{flex:1}
+.info small{display:block;color:#94a3b8;margin-top:6px}
+.precio{color:#38bdf8;font-weight:bold}
+.linea{display:flex;justify-content:space-between;gap:10px;margin:14px 0}
+.total{font-size:26px;color:#4ade80;font-weight:bold}
+.ok{color:#4ade80}
+.error{color:#f87171}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #475569;white-space:nowrap}
+#resultados{max-height:450px;overflow:auto}
+@media(max-width:750px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+<h1>FIX LOCKS <span>CELLS</span></h1>
+<p>Sistema de punto de venta</p>
+<nav>
+<a href="/admin">Inventario</a>
+<a href="/">Tienda pública</a>
+</nav>
+</header>
+
+<main>
+
+<div class="card">
+<h2>Resumen de ventas de hoy</h2>
+<div class="resumen">
+<div class="dato">Ventas<strong id="ventasHoy">—</strong></div>
+<div class="dato">Ganancia bruta<strong id="gananciaHoy">—</strong></div>
+<div class="dato">Tickets<strong id="ticketsHoy">—</strong></div>
+</div>
+<p>Resumen de las últimas 100 ventas disponibles.</p>
+</div>
+
+<div class="grid">
+
+<section class="card">
+<h2>Buscar productos</h2>
+<input id="buscar" placeholder="Nombre, modelo, marca o SKU...">
+<p id="estado">Cargando inventario...</p>
+<div id="resultados"></div>
+</section>
+
+<section class="card">
+<h2>Carrito de venta</h2>
+<div id="carrito"></div>
+
+<label>Descuento MXN</label>
+<input id="descuento" type="number" min="0" step="0.01" value="0">
+
+<div class="linea">
+<span>Subtotal</span>
+<strong id="subtotal">$0.00</strong>
+</div>
+
+<div class="linea total">
+<span>Total</span>
+<span id="total">$0.00</span>
+</div>
+
+<label>Método de pago</label>
+<select id="metodo">
+<option value="efectivo">Efectivo</option>
+<option value="tarjeta">Tarjeta</option>
+<option value="transferencia">Transferencia</option>
+</select>
+
+<div id="zonaEfectivo">
+<label>Efectivo recibido MXN</label>
+<input id="recibido" type="number" min="0" step="0.01" value="0">
+
+<div class="linea">
+<span>Cambio</span>
+<strong id="cambio">$0.00</strong>
+</div>
+</div>
+
+<label>Notas de la venta</label>
+<textarea id="notas" placeholder="Opcional"></textarea>
+
+<button class="verde" id="finalizar" disabled>
+Finalizar venta
+</button>
+
+<p id="mensaje" role="status"></p>
+</section>
+
+</div>
+
+<section class="card">
+<h2>Historial de ventas</h2>
+<p id="estadoHistorial"></p>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>Folio</th>
+<th>Fecha</th>
+<th>Pago</th>
+<th>Total</th>
+<th>Ganancia bruta</th>
+</tr>
+</thead>
+<tbody id="historial"></tbody>
+</table>
+</div>
+</section>
+
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+
+let productos=[];
+let carrito=new Map();
+let ocupado=false;
+let conectado=false;
+let pendiente=null;
+
+const clave="flc-venta-pendiente";
+
+function dinero(n){
+  return (Number(n)/100).toLocaleString("es-MX",{
+    style:"currency",
+    currency:"MXN"
+  });
+}
+
+function centavos(id){
+  const valor=$(id).value;
+  if(valor==="")return NaN;
+  return Math.round(Number(valor)*100);
+}
+
+function totales(){
+  let subtotal=0;
+
+  for(const item of carrito.values()){
+    subtotal+=item.precio_centavos*item.vendido;
+  }
+
+  const descuento=centavos("descuento");
+  const total=subtotal-descuento;
+  const recibido=$("metodo").value==="efectivo"
+    ?centavos("recibido"):total;
+
+  return {subtotal,descuento,total,recibido};
+}
+
+function bloquear(){
+  const bloqueo=ocupado||!!pendiente;
+
+  for(const id of [
+    "buscar","descuento","metodo","recibido","notas"
+  ]){
+    $(id).disabled=bloqueo;
+  }
+}
+
+function mostrarProductos(){
+  const texto=$("buscar").value.toLowerCase();
+  const contenedor=$("resultados");
+
+  contenedor.replaceChildren();
+
+  const filtrados=productos.filter(p=>
+    [p.nombre,p.sku,p.marca,p.modelo,p.calidad]
+    .join(" ").toLowerCase().includes(texto)
+  );
+
+  $("estado").textContent=
+    filtrados.length+" productos encontrados";
+
+  for(const p of filtrados.slice(0,100)){
+    const fila=document.createElement("div");
+    fila.className="producto";
+
+    const info=document.createElement("div");
+    info.className="info";
+
+    const nombre=document.createElement("strong");
+    nombre.textContent=p.nombre;
+
+    const detalle=document.createElement("small");
+    detalle.textContent=
+      p.sku+" | "+(p.calidad||"")+
+      " | Stock: "+p.cantidad;
+
+    const precio=document.createElement("small");
+    precio.className="precio";
+    precio.textContent=dinero(p.precio_centavos);
+
+    info.append(nombre,detalle,precio);
+
+    const boton=document.createElement("button");
+    boton.textContent="Agregar";
+
+    boton.disabled=
+      ocupado||!!pendiente||!conectado||
+      (carrito.get(p.id)?.vendido||0)>=p.cantidad;
+
+    boton.onclick=()=>{
+      const actual=carrito.get(p.id);
+
+      if(actual){
+        actual.vendido++;
+      }else{
+        carrito.set(p.id,{...p,vendido:1});
+      }
+
+      mostrarTodo();
+    };
+
+    fila.append(info,boton);
+    contenedor.append(fila);
+  }
+}
+
+function mostrarCarrito(){
+  const contenedor=$("carrito");
+  contenedor.replaceChildren();
+
+  if(!carrito.size){
+    contenedor.textContent="Carrito vacío";
+  }
+
+  for(const [id,p] of carrito){
+    const fila=document.createElement("div");
+    fila.className="producto";
+
+    const info=document.createElement("div");
+    info.className="info";
+
+    const nombre=document.createElement("strong");
+    nombre.textContent=p.nombre;
+
+    const detalle=document.createElement("small");
+    detalle.textContent=
+      p.vendido+" x "+dinero(p.precio_centavos)+
+      " = "+dinero(p.vendido*p.precio_centavos);
+
+    info.append(nombre,detalle);
+
+    const menos=document.createElement("button");
+    menos.textContent="−";
+    menos.disabled=ocupado||!!pendiente;
+
+    menos.onclick=()=>{
+      p.vendido--;
+      if(p.vendido===0)carrito.delete(id);
+      mostrarTodo();
+    };
+
+    const mas=document.createElement("button");
+    mas.textContent="+";
+    mas.disabled=
+      ocupado||!!pendiente||p.vendido>=p.cantidad;
+
+    mas.onclick=()=>{
+      p.vendido++;
+      mostrarTodo();
+    };
+
+    fila.append(info,menos,mas);
+    contenedor.append(fila);
+  }
+
+  const t=totales();
+
+  $("subtotal").textContent=dinero(t.subtotal);
+
+  $("total").textContent=
+    Number.isSafeInteger(t.total)&&t.total>=0
+    ?dinero(t.total):"Importe inválido";
+
+  $("cambio").textContent=
+    dinero(Math.max(0,t.recibido-t.total)||0);
+
+  $("zonaEfectivo").hidden=
+    $("metodo").value!=="efectivo";
+
+  $("finalizar").disabled=ocupado||
+    (!pendiente&&(
+      !conectado||!carrito.size||
+      !Number.isSafeInteger(t.total)||
+      !Number.isSafeInteger(t.descuento)||
+      t.descuento<0||t.total<0||
+      !Number.isSafeInteger(t.recibido)||
+      t.recibido<t.total
+    ));
+
+  $("finalizar").textContent=ocupado
+    ?"Procesando..."
+    :pendiente
+      ?"Reintentar / verificar venta pendiente"
+      :"Finalizar venta";
+
+  bloquear();
+}
+
+function mostrarTodo(){
+  mostrarProductos();
+  mostrarCarrito();
+}
+
+async function cargarProductos(){
+  conectado=false;
+
+  try{
+    const r=await fetch("/api/inventario",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(!r.ok)throw new Error();
+
+    productos=await r.json();
+
+    if(!Array.isArray(productos))throw new Error();
+
+    conectado=true;
+    mostrarTodo();
+
+  }catch(e){
+    productos=[];
+    mostrarTodo();
+    $("estado").textContent=
+      "No se pudo cargar el inventario";
+  }
+}
+
+function diaLocal(fecha){
+  return new Intl.DateTimeFormat("en-CA",{
+    timeZone:"America/Tijuana",
+    year:"numeric",
+    month:"2-digit",
+    day:"2-digit"
+  }).format(fecha);
+}
+
+function fechaVenta(fecha){
+  return new Date(fecha.replace(" ","T")+"Z");
+}
+
+async function cargarVentas(){
+  try{
+    const r=await fetch("/api/ventas",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(!r.ok)throw new Error();
+
+    const ventas=await r.json();
+    if(!Array.isArray(ventas))throw new Error();
+
+    const hoy=diaLocal(new Date());
+
+    const actuales=ventas.filter(v=>
+      v.estado==="completada"&&
+      diaLocal(fechaVenta(v.fecha))===hoy
+    );
+
+    $("ventasHoy").textContent=dinero(
+      actuales.reduce((s,v)=>s+v.total_centavos,0)
+    );
+
+    $("gananciaHoy").textContent=dinero(
+      actuales.reduce((s,v)=>s+v.ganancia_centavos,0)
+    );
+
+    $("ticketsHoy").textContent=actuales.length;
+
+    $("historial").replaceChildren();
+
+    for(const v of ventas){
+      const fila=document.createElement("tr");
+
+      const valores=[
+        v.folio,
+        fechaVenta(v.fecha).toLocaleString("es-MX",{
+          timeZone:"America/Tijuana"
+        }),
+        v.metodo_pago,
+        dinero(v.total_centavos),
+        dinero(v.ganancia_centavos)
+      ];
+
+      for(const valor of valores){
+        const celda=document.createElement("td");
+        celda.textContent=valor;
+        fila.append(celda);
+      }
+
+      $("historial").append(fila);
+    }
+
+    $("estadoHistorial").textContent=
+      ventas.length+" ventas registradas en esta lista";
+
+  }catch(e){
+    $("estadoHistorial").textContent=
+      "No se pudo cargar el historial";
+  }
+}
+
+$("finalizar").onclick=async()=>{
+  if(ocupado)return;
+
+  if(!pendiente){
+    if(!conectado||!carrito.size)return;
+
+    const t=totales();
+
+    if(
+      !Number.isSafeInteger(t.total)||
+      !Number.isSafeInteger(t.descuento)||
+      t.descuento<0||t.total<0||
+      !Number.isSafeInteger(t.recibido)||
+      t.recibido<t.total
+    )return;
+
+    if(!confirm("¿Registrar venta por "+dinero(t.total)+"?")){
+      return;
+    }
+
+    pendiente={
+      folio:"FLC-"+crypto.randomUUID(),
+      productos:Array.from(carrito.values()).map(p=>({
+        id:p.id,
+        cantidad:p.vendido
+      })),
+      descuento_centavos:t.descuento,
+      metodo_pago:$("metodo").value,
+      recibido_centavos:t.recibido,
+      notas:$("notas").value
+    };
+
+    try{
+      localStorage.setItem(clave,JSON.stringify(pendiente));
+    }catch(e){
+      pendiente=null;
+      $("mensaje").className="error";
+      $("mensaje").textContent=
+        "No se pudo guardar la referencia de la venta.";
+      return;
+    }
+  }
+
+  ocupado=true;
+  mostrarTodo();
+  $("mensaje").textContent="Procesando venta...";
+
+  try{
+    const r=await fetch("/api/ventas",{
+      method:"POST",
+      credentials:"same-origin",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(pendiente)
+    });
+
+    const resultado=await r.json();
+
+    if(!r.ok||!resultado.success){
+      throw new Error(
+        resultado.error||"No se pudo registrar"
+      );
+    }
+
+    const v=resultado.venta;
+
+    localStorage.removeItem(clave);
+    pendiente=null;
+    carrito.clear();
+
+    $("descuento").value=0;
+    $("recibido").value=0;
+    $("notas").value="";
+
+    $("mensaje").className="ok";
+    $("mensaje").textContent=
+      "Venta registrada correctamente. Total: "+
+      dinero(v.total_centavos)+
+      " | Cambio: "+dinero(v.cambio_centavos)+
+      " | Folio: "+v.folio;
+
+    await cargarProductos();
+    await cargarVentas();
+
+  }catch(e){
+    $("mensaje").className="error";
+    $("mensaje").textContent=
+      e.message+
+      ". No inicies otra venta hasta verificar esta operación.";
+
+  }finally{
+    ocupado=false;
+    mostrarTodo();
+  }
+};
+
+$("buscar").addEventListener("input",mostrarProductos);
+
+for(const id of ["descuento","recibido","metodo"]){
+  $(id).addEventListener("input",mostrarCarrito);
+}
+
+try{
+  const guardada=localStorage.getItem(clave);
+
+  if(guardada){
+    pendiente=JSON.parse(guardada);
+
+    $("mensaje").className="error";
+    $("mensaje").textContent=
+      "Existe una venta pendiente. Verifica su resultado.";
+  }
+}catch(e){
+  $("mensaje").textContent=
+    "No se pudo recuperar la referencia local.";
+}
+
+mostrarTodo();
+cargarProductos();
+cargarVentas();
+</script>
+</body>
+</html>
