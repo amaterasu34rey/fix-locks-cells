@@ -555,5 +555,56 @@ mostrarTodo();
 cargarProductos();
 cargarVentas();
 </script>
+  
+<script>
+(()=>{
+  const tabla=document.getElementById("historial");
+  const encabezado=tabla.closest("table")
+    .querySelector("thead tr");
+
+  const titulo=document.createElement("th");
+  titulo.textContent="Ticket";
+  encabezado.appendChild(titulo);
+
+  function agregarBotones(){
+    for(const fila of tabla.rows){
+
+      if(fila.querySelector(".btn-ticket"))continue;
+
+      const folio=fila.cells[0]?.textContent.trim();
+
+      if(!folio)continue;
+
+      const celda=document.createElement("td");
+
+      const boton=document.createElement("button");
+
+      boton.type="button";
+      boton.className="btn-ticket";
+      boton.textContent="Imprimir ticket";
+      boton.style.background="#38bdf8";
+      boton.style.color="#0f172a";
+
+      boton.onclick=()=>{
+        window.location.href=
+          "/admin-ticket.html?folio="+
+          encodeURIComponent(folio);
+      };
+
+      celda.appendChild(boton);
+      fila.appendChild(celda);
+    }
+  }
+
+  const observador=new MutationObserver(agregarBotones);
+
+  observador.observe(tabla,{
+    childList:true
+  });
+
+  agregarBotones();
+})();
+</script>
+
 </body>
 </html>
