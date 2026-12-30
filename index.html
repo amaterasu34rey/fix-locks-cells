@@ -14,132 +14,324 @@ header{background:#10131d;color:white;padding:22px 16px}
 header p{color:#c6c9d3;margin-bottom:0}
 nav{background:#1b2030;padding:13px;display:flex;gap:15px;justify-content:center;color:white}
 nav a{color:white;text-decoration:none}
-main{max-width:1000px;margin:auto;padding:18px}
+main{max-width:1100px;margin:auto;padding:18px}
 h2{margin-top:25px}
 .search{width:100%;padding:15px;border:1px solid #ddd;border-radius:10px;font-size:16px}
 .categories{display:flex;gap:9px;overflow:auto;margin:15px 0}
-.categories button{padding:10px 16px;border:0;border-radius:20px;background:white;white-space:nowrap}
+.categories button{padding:10px 16px;border:0;border-radius:20px;background:white;white-space:nowrap;cursor:pointer}
 .categories button.active{background:#171d30;color:white}
-.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:13px}
-.card{background:white;border-radius:13px;padding:13px;box-shadow:0 2px 8px #0000000c}
-.photo{height:125px;background:#edf0f5;border-radius:9px;display:grid;place-items:center;font-size:42px}
+.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:13px}
+.card{background:white;border-radius:13px;padding:13px;box-shadow:0 2px 8px #0000000c;display:flex;flex-direction:column}
+.photo{height:155px;background:#edf0f5;border-radius:9px;display:grid;place-items:center;font-size:42px;overflow:hidden}
+.photo img{width:100%;height:155px;object-fit:contain}
 .card h3{font-size:15px}
-.price{font-weight:bold;color:#0879c9}
-.card button,.action{background:#0879c9;color:white;border:0;padding:12px;border-radius:9px;width:100%;font-weight:bold}
+.price{font-weight:bold;color:#0879c9;font-size:20px}
+.card button,.action{background:#0879c9;color:white;border:0;padding:12px;border-radius:9px;width:100%;font-weight:bold;cursor:pointer}
+.card button{margin-top:auto}
+button:disabled{background:#a0a5ad!important;cursor:not-allowed}
 .panel{background:white;border-radius:13px;padding:17px;margin-top:22px}
 input,select{padding:12px;border:1px solid #ddd;border-radius:8px;width:100%;margin:7px 0}
 .whatsapp{background:#159b56;color:white;text-decoration:none;padding:15px;display:block;text-align:center;border-radius:10px;font-weight:bold;margin-top:12px}
 footer{text-align:center;background:#10131d;color:white;padding:25px;margin-top:35px}
 .muted{color:#777;font-size:13px}
+.available{color:#159b56;font-size:13px;font-weight:bold}
+.unavailable{color:#c0392b;font-size:13px;font-weight:bold}
+.cart-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #eee;padding:12px 0}
+.remove{background:#fee2e2;color:#b91c1c;border:0;border-radius:7px;padding:8px;cursor:pointer}
+.message{grid-column:1/-1;background:white;padding:20px;border-radius:12px}
 </style>
 </head>
 <body>
 <header>
- <div class="logo">FIX LOCKS <span>CELLS</span></div>
- <p>Tu tienda de tecnología y accesorios</p>
+<div class="logo">FIX LOCKS <span>CELLS</span></div>
+<p>Tu tienda de tecnología y accesorios</p>
 </header>
+
 <nav>
- <a href="#catalogo">Catálogo</a>
- <a href="#carrito">Mi carrito 🛒</a>
- <a href="#contacto">Contacto</a>
+<a href="#catalogo">Catálogo</a>
+<a href="#carrito">Mi carrito 🛒 <span id="count">0</span></a>
+<a href="#contacto">Contacto</a>
 </nav>
+
 <main>
- <h2>Encuentra lo que buscas</h2>
- <input class="search" id="search" placeholder="Buscar productos..." oninput="render()">
- <div class="categories">
-  <button class="active" onclick="category('Todos',this)">Todos</button>
-  <button onclick="category('Celulares',this)">Celulares</button>
-  <button onclick="category('Accesorios',this)">Accesorios</button>
-  <button onclick="category('Refacciones',this)">Refacciones</button>
- </div>
- <h2 id="catalogo">Nuestros productos</h2>
- <div class="products" id="products"></div>
- <section class="panel" id="carrito">
-  <h2>🛒 Mi carrito</h2>
-  <div id="cart">Tu carrito está vacío.</div>
-  <h3 id="total">Total: $0 MXN</h3>
-  <label>Forma de entrega</label>
-  <select id="delivery">
-   <option>Recoger en local</option>
-   <option>Repartidor local</option>
-   <option>Envío por paquetería</option>
-  </select>
-  <p class="muted">El costo de envío se confirma según destino y paquetería.</p>
-  <button class="action" onclick="checkout()">Continuar por WhatsApp</button>
- </section>
- <section class="panel" id="contacto">
-  <h2>¿Necesitas ayuda?</h2>
-  <p>Comunícate con FIX LOCKS CELLS.</p>
-  <a class="whatsapp" href="https://wa.me/526642742078">Contactar por WhatsApp</a>
- </section>
+<h2>Encuentra lo que buscas</h2>
+<input class="search" id="search" placeholder="Buscar producto, marca o modelo...">
+
+<div class="categories" id="categories"></div>
+
+<h2 id="catalogo">Nuestros productos</h2>
+<p class="muted" id="results"></p>
+<div class="products" id="products">Cargando productos...</div>
+
+<section class="panel" id="carrito">
+<h2>🛒 Mi carrito</h2>
+<div id="cart">Tu carrito está vacío.</div>
+<h3 id="total">Total: $0 MXN</h3>
+<label>Forma de entrega</label>
+<select id="delivery">
+<option>Recoger en local</option>
+<option>Repartidor local</option>
+<option>Envío por paquetería</option>
+</select>
+<p class="muted">El costo de envío se confirma según destino y paquetería.</p>
+<button class="action" onclick="checkout()">Continuar por WhatsApp</button>
+</section>
+
+<section class="panel" id="contacto">
+<h2>¿Necesitas ayuda?</h2>
+<p>Comunícate con FIX LOCKS CELLS.</p>
+<a class="whatsapp" href="https://wa.me/526642742078">Contactar por WhatsApp</a>
+</section>
 </main>
+
 <footer>
- <strong>FIX LOCKS CELLS</strong>
- <p>Gracias por tu preferencia.</p>
- <small>© 2026 FIX LOCKS CELLS</small>
+<strong>FIX LOCKS CELLS</strong>
+<p>Gracias por tu preferencia.</p>
+<small>© 2026 FIX LOCKS CELLS</small>
 </footer>
+
 <script>
-// Agrega tus productos dentro de esta lista.
-// Ejemplo:
-// {name:"Cargador",price:150,category:"Accesorios",emoji:"🔌"}
-
-const inventory = [];
-
+let inventory=[];
 let cart=[];
 let selected="Todos";
+let loaded=false;
+let loadError=false;
 
-function category(c,btn){
- selected=c;
- document.querySelectorAll('.categories button').forEach(b=>b.classList.remove('active'));
- btn.classList.add('active');
- render();
+const categories=[
+"Todos","Pantallas","Centros de carga",
+"Baterías","Protectores","Fundas",
+"Accesorios","Celulares","Herramientas",
+"Refacciones","Otros"
+];
+
+const money=n=>Number(n).toLocaleString("es-MX",{
+style:"currency",currency:"MXN"
+});
+
+function element(tag,cls,text){
+ const e=document.createElement(tag);
+ if(cls)e.className=cls;
+ if(text!==undefined)e.textContent=text;
+ return e;
+}
+
+function normalize(text){
+ return String(text??"").normalize("NFD")
+ .replace(/[\u0300-\u036f]/g,"").toLowerCase();
+}
+
+function renderCategories(){
+ const container=document.getElementById("categories");
+ container.replaceChildren();
+
+ const all=[...new Set([
+ ...categories,
+ ...inventory.map(p=>p.categoria).filter(Boolean)
+ ])];
+
+ for(const c of all){
+  const b=element("button",c===selected?"active":"",c);
+  b.onclick=()=>{
+   selected=c;
+   renderCategories();
+   render();
+  };
+  container.appendChild(b);
+ }
 }
 
 function render(){
- const q=document.getElementById('search').value.toLowerCase();
- const list=inventory.filter(p=>
- (selected==="Todos"||p.category===selected)&&
- p.name.toLowerCase().includes(q)
- );
- document.getElementById('products').innerHTML=list.length?
- list.map((p,i)=>`
- <div class="card">
- <div class="photo">${p.emoji||"📱"}</div>
- <h3>${p.name}</h3>
- <p class="price">$${p.price.toLocaleString('es-MX')} MXN</p>
- <button onclick="add('${p.name.replace(/'/g,"\\'")}',${p.price})">Agregar al carrito</button>
- </div>`).join(''):
- '<div class="panel"><h3>Próximamente</h3><p>Estamos preparando nuestro catálogo. ¡Muy pronto encontrarás nuestros productos aquí!</p></div>';
+ const container=document.getElementById("products");
+ container.replaceChildren();
+
+ if(loadError){
+  container.appendChild(element("div","message",
+  "No se pudo cargar el catálogo. Intenta actualizar la página."));
+  return;
+ }
+
+ if(!loaded){
+  container.appendChild(element("div","message","Cargando productos..."));
+  return;
+ }
+
+ const q=normalize(document.getElementById("search").value);
+
+ const list=inventory.filter(p=>{
+  const text=normalize([
+   p.nombre,p.sku,p.marca,p.modelo,
+   p.calidad,p.categoria,p.descripcion
+  ].join(" "));
+
+  return (selected==="Todos"||p.categoria===selected)
+  &&q.split(/\s+/).every(word=>text.includes(word));
+ });
+
+ document.getElementById("results").textContent=
+ list.length+" productos encontrados";
+
+ if(!list.length){
+  container.appendChild(element("div","message",
+  "No hay productos en esta selección."));
+  return;
+ }
+
+ for(const p of list){
+  const card=element("div","card");
+  const photo=element("div","photo","📱");
+
+  if(p.imagen){
+   try{
+    const url=new URL(p.imagen,location.origin);
+    if(url.protocol==="https:"){
+     const img=document.createElement("img");
+     img.src=url.href;
+     img.alt=p.nombre;
+     img.loading="lazy";
+     img.referrerPolicy="no-referrer";
+     img.onerror=()=>{photo.textContent="📱";};
+     photo.replaceChildren(img);
+    }
+   }catch(e){}
+  }
+
+  card.appendChild(photo);
+  card.appendChild(element("h3","",p.nombre));
+  card.appendChild(element("p","muted",
+  [p.marca,p.modelo,p.calidad].filter(Boolean).join(" · ")));
+  card.appendChild(element("p","muted","SKU: "+p.sku));
+
+  if(p.descripcion){
+   card.appendChild(element("p","muted",p.descripcion));
+  }
+
+  card.appendChild(element("p","price",money(p.precio)+" MXN"));
+
+  const available=Boolean(Number(p.disponible));
+
+  card.appendChild(element("p",
+  available?"available":"unavailable",
+  available?"● Disponible":"● Agotado"));
+
+  const button=element("button","",
+  available?"Agregar al carrito":"Sin existencias");
+
+  button.disabled=!available;
+  button.onclick=()=>add(p.id);
+
+  card.appendChild(button);
+  container.appendChild(card);
+ }
 }
 
-function add(name,price){
- cart.push({name,price});
+async function loadProducts(){
+ try{
+  const response=await fetch("/api/productos",{cache:"no-store"});
+  if(!response.ok)throw new Error("Error de conexión");
+
+  const data=await response.json();
+  if(!Array.isArray(data))throw new Error("Respuesta inválida");
+
+  inventory=data;
+  loaded=true;
+  loadError=false;
+
+  renderCategories();
+  render();
+ }catch(error){
+  loadError=true;
+  render();
+ }
+}
+
+function add(id){
+ const p=inventory.find(item=>item.id===id);
+ if(!p||!Number(p.disponible))return;
+
+ const existing=cart.find(item=>item.id===id);
+
+ if(existing){
+  existing.qty++;
+ }else{
+  cart.push({
+   id:p.id,
+   sku:p.sku,
+   name:p.nombre,
+   price:Number(p.precio),
+   qty:1
+  });
+ }
+
  updateCart();
 }
 
 function updateCart(){
- document.getElementById('cart').innerHTML=cart.length?
- cart.map((p,i)=>`<p>${p.name} - $${p.price} <button onclick="removeItem(${i})">Quitar</button></p>`).join(''):
- 'Tu carrito está vacío.';
- document.getElementById('total').innerText='Total: $'+cart.reduce((s,p)=>s+p.price,0).toLocaleString('es-MX')+' MXN';
+ const container=document.getElementById("cart");
+ container.replaceChildren();
+
+ if(!cart.length){
+  container.textContent="Tu carrito está vacío.";
+ }
+
+ cart.forEach((p,i)=>{
+  const row=element("div","cart-row");
+
+  row.appendChild(element("span","",
+  p.qty+" × "+p.name+" — "+money(p.price*p.qty)));
+
+  const button=element("button","remove","Quitar");
+  button.onclick=()=>removeItem(i);
+
+  row.appendChild(button);
+  container.appendChild(row);
+ });
+
+ const total=cart.reduce((s,p)=>s+p.price*p.qty,0);
+
+ document.getElementById("total").textContent=
+ "Total: "+money(total)+" MXN";
+
+ document.getElementById("count").textContent=
+ cart.reduce((s,p)=>s+p.qty,0);
 }
 
 function removeItem(i){
- cart.splice(i,1);
+ cart[i].qty--;
+ if(cart[i].qty<=0)cart.splice(i,1);
  updateCart();
 }
 
 function checkout(){
- if(!cart.length){alert('Agrega productos primero.');return;}
- const items=cart.map(p=>p.name+' $'+p.price).join('%0A');
- const total=cart.reduce((s,p)=>s+p.price,0);
- const delivery=document.getElementById('delivery').value;
- const msg='Hola FIX LOCKS CELLS, quiero hacer este pedido:%0A'+items+
- '%0ATotal: $'+total+' MXN%0AEntrega: '+encodeURIComponent(delivery);
- window.open('https://wa.me/526642742078?text='+msg,'_blank');
+ if(!cart.length){
+  alert("Agrega productos primero.");
+  return;
+ }
+
+ const items=cart.map(p=>
+ p.qty+" × "+p.name+" (SKU: "+p.sku+") — "+money(p.price*p.qty)
+ ).join("\n");
+
+ const total=cart.reduce((s,p)=>s+p.price*p.qty,0);
+ const delivery=document.getElementById("delivery").value;
+
+ const msg=
+ "Hola FIX LOCKS CELLS, quiero hacer este pedido:\n\n"+
+ items+
+ "\n\nTotal de productos: "+money(total)+" MXN"+
+ "\nEntrega: "+delivery+
+ "\nPor favor, confirmar existencias y costo de envío.";
+
+ window.open(
+ "https://wa.me/526642742078?text="+encodeURIComponent(msg),
+ "_blank","noopener,noreferrer"
+ );
 }
 
-render();
+document.getElementById("search").addEventListener("input",render);
+
+renderCategories();
+loadProducts();
+updateCart();
 </script>
 </body>
 </html>
