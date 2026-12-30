@@ -1,0 +1,170 @@
+ <!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Administración</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:white;font-family:Arial,sans-serif}
+header{background:#111827;padding:24px;border-bottom:2px solid #38bdf8}
+h1{margin:0;font-size:24px}
+h1 span{color:#38bdf8}
+main{max-width:1000px;margin:auto;padding:20px}
+.card{background:#1e293b;padding:20px;border-radius:14px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+label{display:block;margin-bottom:6px;color:#cbd5e1}
+input,select,textarea{width:100%;padding:13px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;font-size:16px}
+button{background:#38bdf8;color:#0f172a;border:0;padding:14px;border-radius:8px;font-weight:bold;width:100%;margin-top:15px}
+button:disabled{opacity:.5}
+a{color:#38bdf8}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #475569}
+.scroll{overflow:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>FIX LOCKS <span>CELLS</span></h1>
+<p>Panel de administración</p>
+<a href="/">Ver tienda</a>
+</header>
+<main>
+<div class="card">
+<h2>Registrar producto</h2>
+<form id="formulario">
+<div class="grid">
+<div>
+<label>Código SKU</label>
+<input name="sku" required>
+</div>
+<div>
+<label>Nombre del producto</label>
+<input name="nombre" required>
+</div>
+<div>
+<label>Categoría</label>
+<select name="categoria">
+<option>Pantallas</option>
+<option>Centros de carga</option>
+<option>Baterías</option>
+<option>Protectores</option>
+<option>Fundas</option>
+<option>Accesorios</option>
+<option>Celulares</option>
+<option>Herramientas</option>
+<option>Refacciones</option>
+<option>Otros</option>
+</select>
+</div>
+<div>
+<label>Marca</label>
+<input name="marca">
+</div>
+<div>
+<label>Modelo</label>
+<input name="modelo">
+</div>
+<div>
+<label>Calidad</label>
+<input name="calidad" placeholder="Original, OLED, Incell...">
+</div>
+<div>
+<label>Costo MXN</label>
+<input name="costo" type="number" min="0" step="0.01">
+</div>
+<div>
+<label>Precio de venta MXN</label>
+<input name="precio" type="number" min="0" step="0.01" required>
+</div>
+<div>
+<label>Cantidad disponible</label>
+<input name="cantidad" type="number" min="0" value="0" required>
+</div>
+<div>
+<label>Stock mínimo</label>
+<input name="stock_minimo" type="number" min="0" value="1">
+</div>
+<div>
+<label>Cajón</label>
+<input name="cajon">
+</div>
+<div>
+<label>Estante</label>
+<input name="estante">
+</div>
+<div>
+<label>URL de fotografía</label>
+<input name="imagen" type="url">
+</div>
+<div>
+<label>Descripción</label>
+<textarea name="descripcion"></textarea>
+</div>
+</div>
+<button type="submit" disabled>Guardar producto</button>
+<p>Guardado pendiente de conexión segura.</p>
+</form>
+</div>
+<div class="card">
+<h2>Inventario</h2>
+<input id="buscar" placeholder="Buscar producto, marca o modelo...">
+<p id="estado">Cargando inventario...</p>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>SKU</th>
+<th>Producto</th>
+<th>Precio</th>
+<th>Existencias</th>
+</tr>
+</thead>
+<tbody id="lista"></tbody>
+</table>
+</div>
+</div>
+</main>
+<script>
+let productos=[];
+function mostrar(){
+const texto=document.getElementById("buscar").value.toLowerCase();
+const lista=document.getElementById("lista");
+lista.replaceChildren();
+const filtrados=productos.filter(p=>
+[p.nombre,p.sku,p.marca,p.modelo].join(" ").toLowerCase().includes(texto));
+for(const p of filtrados){
+const fila=document.createElement("tr");
+for(const valor of [
+p.sku,
+p.nombre,
+"$"+(Number(p.precio_centavos)/100).toFixed(2),
+p.cantidad
+]){
+const celda=document.createElement("td");
+celda.textContent=valor??"";
+fila.appendChild(celda);
+}
+lista.appendChild(fila);
+}
+document.getElementById("estado").textContent=
+filtrados.length+" productos encontrados";
+}
+async function cargar(){
+try{
+const respuesta=await fetch("/api/productos");
+if(!respuesta.ok)throw new Error();
+productos=await respuesta.json();
+if(!Array.isArray(productos))throw new Error();
+mostrar();
+}catch(error){
+document.getElementById("estado").textContent=
+"No se pudo cargar el inventario";
+}
+}
+document.getElementById("buscar").addEventListener("input",mostrar);
+document.getElementById("formulario").addEventListener("submit",e=>e.preventDefault());
+cargar();
+</script>
+</body>
+</html>
