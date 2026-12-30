@@ -1,0 +1,175 @@
+ <!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Ticket</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e5e7eb;font-family:Arial,sans-serif;color:#000}
+.ticket{width:58mm;padding:5mm;margin:20px auto;background:white;font-size:11px;overflow-wrap:anywhere}
+h1{font-size:16px;margin:0}
+.centro{text-align:center}
+.linea{border-top:1px dashed #000;margin:9px 0}
+.fila{display:flex;justify-content:space-between;gap:5px;margin:5px 0}
+.total{font-size:15px;font-weight:bold}
+.acciones{max-width:300px;margin:20px auto;padding:10px}
+button,a{display:block;width:100%;padding:14px;margin:10px 0;border:0;border-radius:8px;background:#0284c7;color:white;text-align:center;text-decoration:none;font-weight:bold;font-size:15px}
+button:disabled{opacity:.5}
+@page{margin:0}
+@media print{
+body{background:white}
+.ticket{margin:0;width:58mm;padding:3mm 5mm}
+.acciones{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="ticket">
+<div class="centro">
+<h1>FIX LOCKS CELLS</h1>
+<p>Celulares y refacciones<br>
+WhatsApp: 664 274 2078</p>
+</div>
+
+<div class="linea"></div>
+<div class="centro"><strong>TICKET DE VENTA</strong></div>
+
+<p>Folio: <span id="folio">—</span></p>
+<p>Fecha: <span id="fecha">—</span></p>
+
+<div class="linea"></div>
+<div id="productos"></div>
+<div class="linea"></div>
+
+<div class="fila">
+<span>Subtotal</span>
+<span id="subtotal">—</span>
+</div>
+
+<div class="fila">
+<span>Descuento</span>
+<span id="descuento">—</span>
+</div>
+
+<div class="fila total">
+<span>TOTAL</span>
+<span id="total">—</span>
+</div>
+
+<div class="linea"></div>
+
+<p>Pago: <span id="pago">—</span></p>
+
+<div class="fila">
+<span>Recibido</span>
+<span id="recibido">—</span>
+</div>
+
+<div class="fila">
+<span>Cambio</span>
+<span id="cambio">—</span>
+</div>
+
+<div class="linea"></div>
+
+<div class="centro">
+<strong>¡Gracias por tu compra!</strong>
+<p>Conserve su comprobante</p>
+</div>
+</div>
+
+<div class="acciones">
+<p id="estado" role="status">Cargando ticket...</p>
+<button id="imprimir" disabled>Imprimir ticket</button>
+<a href="/admin-ventas.html">Volver a punto de venta</a>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function dinero(c){
+return (Number(c)/100).toLocaleString("es-MX",{
+style:"currency",
+currency:"MXN"
+});
+}
+
+async function cargar(){
+try{
+const folio=new URLSearchParams(location.search).get("folio");
+
+if(!folio){
+throw new Error("Selecciona una venta desde el historial.");
+}
+
+const respuesta=await fetch(
+"/api/ticket?folio="+encodeURIComponent(folio),
+{
+credentials:"same-origin",
+cache:"no-store"
+});
+
+if(!respuesta.ok){
+throw new Error("No se pudo cargar el ticket.");
+}
+
+const datos=await respuesta.json();
+const v=datos.venta;
+
+if(!v || !Array.isArray(datos.detalle)){
+throw new Error("Ticket no disponible.");
+}
+
+$("folio").textContent=v.folio;
+$("fecha").textContent=new Date(
+v.fecha.includes("T")?v.fecha:
+v.fecha.replace(" ","T")+"Z"
+).toLocaleString("es-MX",{
+timeZone:"America/Tijuana"
+});
+
+$("subtotal").textContent=dinero(v.subtotal_centavos);
+$("descuento").textContent=dinero(v.descuento_centavos);
+$("total").textContent=dinero(v.total_centavos);
+$("pago").textContent=v.metodo_pago;
+$("recibido").textContent=dinero(v.recibido_centavos);
+$("cambio").textContent=dinero(v.cambio_centavos);
+
+$("productos").replaceChildren();
+
+for(const p of datos.detalle){
+const bloque=document.createElement("div");
+const nombre=document.createElement("strong");
+nombre.textContent=p.nombre+" "+(p.calidad||"");
+
+const fila=document.createElement("div");
+fila.className="fila";
+
+const cantidad=document.createElement("span");
+cantidad.textContent=p.cantidad+" x "+dinero(p.precio_centavos);
+
+const importe=document.createElement("span");
+importe.textContent=dinero(p.subtotal_centavos);
+
+fila.append(cantidad,importe);
+bloque.append(nombre,fila);
+$("productos").appendChild(bloque);
+}
+
+$("estado").textContent="Ticket listo para imprimir";
+$("imprimir").disabled=false;
+
+}catch(error){
+$("estado").textContent=error.message;
+}
+}
+
+$("imprimir").addEventListener("click",()=>window.print());
+
+cargar();
+</script>
+
+</body>
+</html>
