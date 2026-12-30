@@ -70,9 +70,12 @@ export async function onRequest(context) {
 
     // PAGINAS DE EMPLEADOS
 
-    const paginaEmpleado =
-      path === "/empleado" ||
-      path === "/empleado.html";
+    
+const paginaEmpleado =
+  path === "/empleado" ||
+  path === "/empleado.html" ||
+  path === "/empleado-inventario" ||
+  path === "/empleado-inventario.html";
 
     // PAGINA DE TICKETS
 
