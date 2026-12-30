@@ -1,4 +1,5 @@
- <!DOCTYPE html>
+
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -15,12 +16,18 @@ main{max-width:1000px;margin:auto;padding:20px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
 label{display:block;margin-bottom:6px;color:#cbd5e1}
 input,select,textarea{width:100%;padding:13px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;font-size:16px}
-button{background:#38bdf8;color:#0f172a;border:0;padding:14px;border-radius:8px;font-weight:bold;width:100%;margin-top:15px}
+button{background:#38bdf8;color:#0f172a;border:0;padding:14px;border-radius:8px;font-weight:bold;width:100%;margin-top:15px;font-size:16px}
 button:disabled{opacity:.5}
 a{color:#38bdf8}
 table{width:100%;border-collapse:collapse}
-th,td{padding:12px;text-align:left;border-bottom:1px solid #475569}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #475569;white-space:nowrap}
 .scroll{overflow:auto}
+.ok{color:#4ade80}
+.error{color:#f87171}
+.bajo{color:#fbbf24}
+.resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.dato{background:#0f172a;padding:16px;border-radius:10px}
+.dato strong{display:block;color:#38bdf8;font-size:24px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -30,18 +37,31 @@ th,td{padding:12px;text-align:left;border-bottom:1px solid #475569}
 <a href="/">Ver tienda</a>
 </header>
 <main>
+
+<div class="card">
+<h2>Resumen de inventario</h2>
+<div class="resumen">
+<div class="dato">Productos<strong id="total">—</strong></div>
+<div class="dato">Existencias<strong id="unidades">—</strong></div>
+<div class="dato">Stock bajo<strong id="bajos">—</strong></div>
+</div>
+</div>
+
 <div class="card">
 <h2>Registrar producto</h2>
 <form id="formulario">
 <div class="grid">
+
 <div>
 <label>Código SKU</label>
 <input name="sku" required>
 </div>
+
 <div>
 <label>Nombre del producto</label>
 <input name="nombre" required>
 </div>
+
 <div>
 <label>Categoría</label>
 <select name="categoria">
@@ -57,113 +77,241 @@ th,td{padding:12px;text-align:left;border-bottom:1px solid #475569}
 <option>Otros</option>
 </select>
 </div>
+
 <div>
 <label>Marca</label>
 <input name="marca">
 </div>
+
 <div>
 <label>Modelo</label>
 <input name="modelo">
 </div>
+
 <div>
 <label>Calidad</label>
 <input name="calidad" placeholder="Original, OLED, Incell...">
 </div>
+
 <div>
 <label>Costo MXN</label>
-<input name="costo" type="number" min="0" step="0.01">
+<input name="costo" type="number" min="0" step="0.01" value="0">
 </div>
+
 <div>
 <label>Precio de venta MXN</label>
 <input name="precio" type="number" min="0" step="0.01" required>
 </div>
+
 <div>
 <label>Cantidad disponible</label>
-<input name="cantidad" type="number" min="0" value="0" required>
+<input name="cantidad" type="number" min="0" step="1" value="0" required>
 </div>
+
 <div>
 <label>Stock mínimo</label>
-<input name="stock_minimo" type="number" min="0" value="1">
+<input name="stock_minimo" type="number" min="0" step="1" value="1">
 </div>
+
 <div>
 <label>Cajón</label>
 <input name="cajon">
 </div>
+
 <div>
 <label>Estante</label>
 <input name="estante">
 </div>
+
 <div>
 <label>URL de fotografía</label>
 <input name="imagen" type="url">
 </div>
+
 <div>
 <label>Descripción</label>
 <textarea name="descripcion"></textarea>
 </div>
+
 </div>
-<button type="submit" disabled>Guardar producto</button>
-<p>Guardado pendiente de conexión segura.</p>
+<button id="guardar" type="submit" disabled>Guardar producto</button>
+<p id="mensaje" role="status"></p>
 </form>
 </div>
+
 <div class="card">
 <h2>Inventario</h2>
-<input id="buscar" placeholder="Buscar producto, marca o modelo...">
+<input id="buscar" placeholder="Buscar producto, marca, modelo o SKU...">
 <p id="estado">Cargando inventario...</p>
+
 <div class="scroll">
 <table>
 <thead>
 <tr>
 <th>SKU</th>
 <th>Producto</th>
+<th>Calidad</th>
+<th>Costo</th>
 <th>Precio</th>
 <th>Existencias</th>
+<th>Cajón</th>
+<th>Estante</th>
 </tr>
 </thead>
 <tbody id="lista"></tbody>
 </table>
 </div>
 </div>
+
 </main>
+
 <script>
 let productos=[];
+let conectado=false;
+
+const formulario=document.getElementById("formulario");
+const guardar=document.getElementById("guardar");
+const mensaje=document.getElementById("mensaje");
+
+function dinero(centavos){
+return (Number(centavos)/100).toLocaleString("es-MX",{
+style:"currency",
+currency:"MXN"
+});
+}
+
 function mostrar(){
 const texto=document.getElementById("buscar").value.toLowerCase();
 const lista=document.getElementById("lista");
+
 lista.replaceChildren();
+
 const filtrados=productos.filter(p=>
-[p.nombre,p.sku,p.marca,p.modelo].join(" ").toLowerCase().includes(texto));
+[p.nombre,p.sku,p.marca,p.modelo,p.calidad,p.categoria]
+.join(" ").toLowerCase().includes(texto));
+
 for(const p of filtrados){
 const fila=document.createElement("tr");
-for(const valor of [
+
+const valores=[
 p.sku,
 p.nombre,
-"$"+(Number(p.precio_centavos)/100).toFixed(2),
-p.cantidad
-]){
+p.calidad,
+dinero(p.costo_centavos),
+dinero(p.precio_centavos),
+p.cantidad,
+p.cajon,
+p.estante
+];
+
+valores.forEach((valor,i)=>{
 const celda=document.createElement("td");
 celda.textContent=valor??"";
-fila.appendChild(celda);
+
+if(i===5 && p.cantidad<=p.stock_minimo){
+celda.className="bajo";
 }
+
+fila.appendChild(celda);
+});
+
 lista.appendChild(fila);
 }
+
 document.getElementById("estado").textContent=
 filtrados.length+" productos encontrados";
+
+document.getElementById("total").textContent=productos.length;
+
+document.getElementById("unidades").textContent=
+productos.reduce((s,p)=>s+Number(p.cantidad),0);
+
+document.getElementById("bajos").textContent=
+productos.filter(p=>p.cantidad<=p.stock_minimo).length;
 }
+
 async function cargar(){
+conectado=false;
+guardar.disabled=true;
+
 try{
-const respuesta=await fetch("/api/productos");
+const respuesta=await fetch("/api/inventario",{
+credentials:"same-origin",
+cache:"no-store"
+});
+
 if(!respuesta.ok)throw new Error();
+
 productos=await respuesta.json();
+
 if(!Array.isArray(productos))throw new Error();
+
 mostrar();
+conectado=true;
+
 }catch(error){
+productos=[];
+mostrar();
+document.getElementById("total").textContent="—";
+document.getElementById("unidades").textContent="—";
+document.getElementById("bajos").textContent="—";
 document.getElementById("estado").textContent=
 "No se pudo cargar el inventario";
 }
+
+guardar.disabled=!conectado;
 }
-document.getElementById("buscar").addEventListener("input",mostrar);
-document.getElementById("formulario").addEventListener("submit",e=>e.preventDefault());
+
+formulario.addEventListener("submit",async e=>{
+e.preventDefault();
+
+if(!conectado)return;
+
+guardar.disabled=true;
+guardar.textContent="Guardando...";
+mensaje.className="";
+mensaje.textContent="";
+
+try{
+const datos=Object.fromEntries(new FormData(formulario));
+
+const respuesta=await fetch("/api/productos",{
+method:"POST",
+credentials:"same-origin",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify(datos)
+});
+
+const resultado=await respuesta.json();
+
+if(!respuesta.ok || !resultado.success){
+throw new Error(resultado.error || "Error al guardar");
+}
+
+mensaje.className="ok";
+mensaje.textContent="Producto guardado correctamente";
+
+formulario.reset();
+await cargar();
+
+if(!conectado){
+mensaje.textContent="Producto guardado, pero no se pudo actualizar la lista. Recarga la página.";
+}
+
+}catch(error){
+mensaje.className="error";
+mensaje.textContent=error.message || "No se pudo guardar el producto";
+}finally{
+guardar.disabled=!conectado;
+guardar.textContent="Guardar producto";
+}
+});
+
+document.getElementById("buscar")
+.addEventListener("input",mostrar);
+
 cargar();
 </script>
 </body>
