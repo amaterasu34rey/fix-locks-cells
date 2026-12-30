@@ -1,4 +1,10 @@
+
+import {
+  verificarPermiso
+} from "../../lib/permisos.js";
+
 export async function onRequestGet(context) {
+
   const { request, env } = context;
 
   const json = (data, status = 200) =>
@@ -9,21 +15,17 @@ export async function onRequestGet(context) {
       }
     });
 
-  if (
-    !env.ADMIN_PASSWORD ||
-    request.headers.get("Authorization") !==
-    "Basic " + btoa("admin:" + env.ADMIN_PASSWORD)
-  ) {
-    return new Response("Acceso restringido", {
-      status: 401,
-      headers: {
-        "WWW-Authenticate": 'Basic realm="FIX LOCKS CELLS"',
-        "Cache-Control": "no-store"
-      }
-    });
-  }
-
   try {
+
+    const { usuario, error } =
+      await verificarPermiso(
+        request,
+        env,
+        "tickets.imprimir"
+      );
+
+    if (error) return error;
+
     const url = new URL(request.url);
     const folio = url.searchParams.get("folio");
 
@@ -44,12 +46,23 @@ export async function onRequestGet(context) {
         metodo_pago,
         recibido_centavos,
         cambio_centavos,
+        empleado,
+        empleado_id,
         estado
       FROM ventas
       WHERE folio = ?
     `).bind(folio).first();
 
     if (!venta) {
+      return json({
+        error: "Venta no encontrada"
+      }, 404);
+    }
+
+    if (
+      usuario.rol !== "admin" &&
+      venta.empleado_id !== usuario.id
+    ) {
       return json({
         error: "Venta no encontrada"
       }, 404);
@@ -80,17 +93,24 @@ export async function onRequestGet(context) {
       }, 409);
     }
 
+    const {
+      empleado_id,
+      ...datosTicket
+    } = venta;
+
     return json({
       success: true,
-      venta: venta,
+      venta: datosTicket,
       detalle: results
     });
 
   } catch (error) {
+
     console.error(error);
 
     return json({
       error: "Error al cargar el ticket"
     }, 500);
+
   }
 }
