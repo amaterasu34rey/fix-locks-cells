@@ -1,0 +1,316 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Empleados</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#0b1120;
+  color:#f1f5f9;
+  font-family:Arial,sans-serif;
+}
+header{
+  background:#111827;
+  padding:22px;
+  border-bottom:1px solid #334155;
+}
+.logo{
+  font-size:25px;
+  font-weight:900;
+  color:#38bdf8;
+}
+.subtitulo{
+  color:#94a3b8;
+  margin-top:6px;
+}
+main{
+  max-width:1000px;
+  margin:auto;
+  padding:18px;
+}
+.panel{
+  background:#1e293b;
+  padding:20px;
+  border-radius:15px;
+  margin-bottom:18px;
+  border:1px solid #334155;
+}
+.usuario{
+  font-size:21px;
+  font-weight:bold;
+}
+.estado{
+  color:#4ade80;
+  margin-top:8px;
+}
+.menu{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:14px;
+}
+.tarjeta{
+  background:#1e293b;
+  border:1px solid #334155;
+  border-radius:15px;
+  padding:22px 15px;
+  color:white;
+  text-align:left;
+  cursor:pointer;
+  font-size:16px;
+  width:100%;
+}
+.tarjeta:hover{
+  border-color:#38bdf8;
+  background:#263449;
+}
+.icono{
+  font-size:32px;
+  display:block;
+  margin-bottom:12px;
+}
+.titulo{
+  font-size:18px;
+  font-weight:bold;
+  display:block;
+}
+.descripcion{
+  color:#94a3b8;
+  font-size:13px;
+  display:block;
+  margin-top:7px;
+}
+button:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+.salir{
+  width:100%;
+  padding:16px;
+  background:#b91c1c;
+  color:white;
+  border:0;
+  border-radius:12px;
+  font-size:16px;
+  font-weight:bold;
+  margin-top:18px;
+  cursor:pointer;
+}
+.mensaje{
+  color:#fbbf24;
+  margin-top:15px;
+}
+footer{
+  text-align:center;
+  color:#64748b;
+  padding:25px;
+  font-size:12px;
+}
+[hidden]{display:none!important}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">FIX LOCKS CELLS</div>
+  <div class="subtitulo">Panel de empleados</div>
+</header>
+
+<main>
+
+  <div id="cargando" class="panel">
+    Verificando sesion...
+  </div>
+
+  <div id="contenido" hidden>
+
+    <div class="panel">
+      <div class="usuario" id="nombre"></div>
+      <div class="subtitulo" id="usuario"></div>
+      <div class="estado">● Sesion activa</div>
+    </div>
+
+    <h2>Herramientas de trabajo</h2>
+
+    <div class="menu">
+
+      <button class="tarjeta" disabled>
+        <span class="icono">🛒</span>
+        <span class="titulo">Nueva venta</span>
+        <span class="descripcion">
+          Registrar compras
+        </span>
+      </button>
+
+      <button class="tarjeta" disabled>
+        <span class="icono">📦</span>
+        <span class="titulo">Inventario</span>
+        <span class="descripcion">
+          Consultar existencias
+        </span>
+      </button>
+
+      <button class="tarjeta" disabled>
+        <span class="icono">📋</span>
+        <span class="titulo">Mis ventas</span>
+        <span class="descripcion">
+          Historial personal
+        </span>
+      </button>
+
+      <button class="tarjeta" disabled>
+        <span class="icono">🖨️</span>
+        <span class="titulo">Tickets</span>
+        <span class="descripcion">
+          Imprimir comprobantes
+        </span>
+      </button>
+
+    </div>
+
+    <br>
+
+    <button class="tarjeta" disabled>
+      <span class="icono">🔧</span>
+      <span class="titulo">Reparaciones</span>
+      <span class="descripcion">
+        Proximamente
+      </span>
+    </button>
+
+    <button class="salir" id="salir">
+      Cerrar sesion
+    </button>
+
+  </div>
+
+  <div class="mensaje" id="mensaje"
+       role="status"></div>
+
+</main>
+
+<footer>
+  FIX LOCKS CELLS | Sistema interno
+</footer>
+
+<script>
+
+const contenido =
+  document.getElementById("contenido");
+
+const cargando =
+  document.getElementById("cargando");
+
+const mensaje =
+  document.getElementById("mensaje");
+
+const salir =
+  document.getElementById("salir");
+
+async function verificarSesion(){
+
+  try{
+
+    const respuesta = await fetch("/api/sesion",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(respuesta.status === 401 ||
+       respuesta.status === 403){
+
+      location.replace("/login.html");
+      return;
+
+    }
+
+    if(!respuesta.ok){
+      throw new Error("Error de sesion");
+    }
+
+    const datos = await respuesta.json();
+
+    if(!datos.usuario){
+      location.replace("/login.html");
+      return;
+    }
+
+    if(datos.usuario.rol === "admin"){
+      location.replace("/admin.html");
+      return;
+    }
+
+    if(datos.usuario.rol !== "empleado"){
+      location.replace("/login.html");
+      return;
+    }
+
+    document.getElementById("nombre")
+      .textContent =
+      "Bienvenido, " + datos.usuario.nombre;
+
+    document.getElementById("usuario")
+      .textContent =
+      "Usuario: " + datos.usuario.usuario;
+
+    cargando.hidden = true;
+    contenido.hidden = false;
+
+  }catch(error){
+
+    contenido.hidden = true;
+    cargando.hidden = true;
+
+    mensaje.textContent =
+      "No se pudo verificar la sesion.";
+
+  }
+
+}
+
+salir.addEventListener("click",async()=>{
+
+  salir.disabled = true;
+  mensaje.textContent = "";
+
+  try{
+
+    const respuesta = await fetch("/api/logout",{
+      method:"POST",
+      credentials:"same-origin"
+    });
+
+    if(!respuesta.ok){
+      throw new Error("Error al cerrar sesion");
+    }
+
+    contenido.hidden = true;
+
+    location.replace("/login.html");
+
+  }catch(error){
+
+    mensaje.textContent =
+      "No se pudo cerrar la sesion. Intenta nuevamente.";
+
+    salir.disabled = false;
+
+  }
+
+});
+
+window.addEventListener("pageshow",()=>{
+  contenido.hidden = true;
+  cargando.hidden = false;
+  verificarSesion();
+});
+
+</script>
+
+</body>
+</html>
