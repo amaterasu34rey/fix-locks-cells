@@ -1,0 +1,573 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIX LOCKS CELLS | Inventario de empleados</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#0b1120;
+  color:#f1f5f9;
+  font-family:Arial,sans-serif;
+}
+header{
+  background:#111827;
+  padding:22px;
+  border-bottom:1px solid #334155;
+}
+.logo{
+  font-size:25px;
+  font-weight:900;
+  color:#38bdf8;
+}
+.subtitulo{
+  color:#94a3b8;
+  margin-top:7px;
+}
+nav{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:16px;
+}
+nav a,button{
+  background:#334155;
+  color:white;
+  padding:12px 15px;
+  border:0;
+  border-radius:9px;
+  text-decoration:none;
+  cursor:pointer;
+  font-size:14px;
+}
+main{
+  max-width:1100px;
+  margin:auto;
+  padding:16px;
+}
+.resumen{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+  margin-bottom:20px;
+}
+.contador{
+  background:#1e293b;
+  border:1px solid #334155;
+  border-radius:12px;
+  padding:15px 5px;
+  text-align:center;
+}
+.numero{
+  font-size:27px;
+  font-weight:bold;
+  margin-top:8px;
+}
+.verde{color:#4ade80}
+.rojo{color:#f87171}
+.azul{color:#38bdf8}
+input,select{
+  width:100%;
+  background:#1e293b;
+  color:white;
+  border:1px solid #475569;
+  border-radius:10px;
+  padding:14px;
+  font-size:16px;
+  margin-bottom:12px;
+}
+.filtros{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.productos{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(270px,1fr));
+  gap:14px;
+}
+.producto{
+  background:#1e293b;
+  border:1px solid #334155;
+  border-radius:14px;
+  padding:16px;
+}
+.superior{
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+.foto{
+  width:85px;
+  height:85px;
+  border-radius:10px;
+  background:#334155;
+  object-fit:contain;
+  flex-shrink:0;
+}
+.sin-foto{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:35px;
+}
+.nombre{
+  font-size:17px;
+  font-weight:bold;
+  overflow-wrap:anywhere;
+}
+.detalle{
+  color:#94a3b8;
+  font-size:13px;
+  margin-top:6px;
+  overflow-wrap:anywhere;
+}
+.precio{
+  font-size:22px;
+  font-weight:bold;
+  color:#38bdf8;
+  margin-top:10px;
+}
+.inferior{
+  border-top:1px solid #334155;
+  margin-top:14px;
+  padding-top:14px;
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.stock{
+  font-weight:bold;
+  font-size:14px;
+}
+.ubicacion{
+  color:#cbd5e1;
+  font-size:13px;
+}
+.aviso{
+  color:#fbbf24;
+  padding:12px 0;
+}
+footer{
+  text-align:center;
+  color:#64748b;
+  padding:25px;
+  font-size:12px;
+}
+[hidden]{display:none!important}
+@media(max-width:480px){
+  .filtros{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">FIX LOCKS CELLS</div>
+  <div class="subtitulo">
+    Inventario de empleados
+  </div>
+
+  <nav>
+    <a href="/empleado.html">← Mi panel</a>
+    <button id="actualizar">Actualizar</button>
+  </nav>
+</header>
+
+<main>
+
+  <div id="mensaje" class="aviso" role="status">
+    Verificando sesion...
+  </div>
+
+  <section id="contenido" hidden>
+
+    <div class="resumen">
+
+      <div class="contador">
+        Productos
+        <div class="numero azul" id="total">0</div>
+      </div>
+
+      <div class="contador">
+        Existencias
+        <div class="numero verde" id="existencias">0</div>
+      </div>
+
+      <div class="contador">
+        Agotados
+        <div class="numero rojo" id="agotados">0</div>
+      </div>
+
+    </div>
+
+    <input
+      id="buscar"
+      type="search"
+      placeholder="Buscar nombre, marca, modelo o SKU..."
+      autocomplete="off"
+    >
+
+    <div class="filtros">
+
+      <select id="categoria">
+        <option value="">Todas las categorias</option>
+      </select>
+
+      <select id="disponibilidad">
+        <option value="">Todas las existencias</option>
+        <option value="disponible">Disponibles</option>
+        <option value="bajo">Stock bajo</option>
+        <option value="agotado">Agotados</option>
+      </select>
+
+    </div>
+
+    <div class="detalle" id="resultados"></div>
+
+    <br>
+
+    <div class="productos" id="productos"></div>
+
+  </section>
+
+</main>
+
+<footer>
+  FIX LOCKS CELLS | Inventario de consulta
+</footer>
+
+<script>
+
+let inventario = [];
+
+const $ = id => document.getElementById(id);
+
+const moneda = new Intl.NumberFormat("es-MX",{
+  style:"currency",
+  currency:"MXN"
+});
+
+function normalizar(valor){
+
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase();
+
+}
+
+function elemento(etiqueta,clase,texto){
+
+  const nodo = document.createElement(etiqueta);
+
+  if(clase) nodo.className = clase;
+
+  if(texto !== undefined){
+    nodo.textContent = texto;
+  }
+
+  return nodo;
+
+}
+
+function crearFoto(producto){
+
+  const vacia = elemento(
+    "div","foto sin-foto","📱"
+  );
+
+  if(!producto.imagen) return vacia;
+
+  try{
+
+    const url = new URL(
+      producto.imagen,
+      location.origin
+    );
+
+    if(url.protocol !== "https:"){
+      return vacia;
+    }
+
+    const imagen = elemento("img","foto");
+
+    imagen.alt = producto.nombre || "Producto";
+    imagen.loading = "lazy";
+    imagen.referrerPolicy = "no-referrer";
+
+    imagen.addEventListener("error",()=>{
+      imagen.replaceWith(vacia);
+    },{once:true});
+
+    imagen.src = url.href;
+
+    return imagen;
+
+  }catch(error){
+
+    return vacia;
+
+  }
+
+}
+
+function mostrarProductos(){
+
+  const busqueda = normalizar($("buscar").value);
+  const categoria = $("categoria").value;
+  const disponibilidad = $("disponibilidad").value;
+
+  const filtrados = inventario.filter(p=>{
+
+    const texto = normalizar([
+      p.nombre,
+      p.sku,
+      p.marca,
+      p.modelo,
+      p.calidad,
+      p.categoria,
+      p.cajon,
+      p.estante
+    ].join(" "));
+
+    const cantidad = Number(p.cantidad);
+    const minimo = Number(p.stock_minimo || 0);
+
+    if(!texto.includes(busqueda)) return false;
+
+    if(categoria && p.categoria !== categoria){
+      return false;
+    }
+
+    if(disponibilidad === "disponible"){
+      return cantidad > 0;
+    }
+
+    if(disponibilidad === "agotado"){
+      return cantidad <= 0;
+    }
+
+    if(disponibilidad === "bajo"){
+      return cantidad > 0 && cantidad <= minimo;
+    }
+
+    return true;
+
+  });
+
+  $("productos").replaceChildren();
+
+  $("resultados").textContent =
+    filtrados.length + " productos encontrados";
+
+  for(const p of filtrados){
+
+    const tarjeta = elemento("article","producto");
+    const superior = elemento("div","superior");
+
+    superior.append(crearFoto(p));
+
+    const informacion = elemento("div");
+
+    informacion.append(
+      elemento("div","nombre",p.nombre || ""),
+      elemento("div","detalle","SKU: " + (p.sku || "-")),
+      elemento("div","detalle",
+        [p.marca,p.modelo].filter(Boolean).join(" ")
+      ),
+      elemento("div","detalle",
+        "Calidad: " + (p.calidad || "-")
+      ),
+      elemento("div","detalle",
+        p.categoria || ""
+      ),
+      elemento("div","precio",
+        moneda.format(Number(p.precio_centavos)/100)
+      )
+    );
+
+    superior.append(informacion);
+    tarjeta.append(superior);
+
+    const inferior = elemento("div","inferior");
+
+    const cantidad = Number(p.cantidad);
+    const minimo = Number(p.stock_minimo || 0);
+
+    const stock = elemento(
+      "div",
+      "stock " + (cantidad > 0 ? "verde" : "rojo"),
+      cantidad > 0
+        ? cantidad + " disponibles"
+        : "Agotado"
+    );
+
+    if(cantidad > 0 && cantidad <= minimo){
+
+      stock.style.color = "#fbbf24";
+      stock.textContent += " · Stock bajo";
+
+    }
+
+    const ubicacion = elemento("div","ubicacion");
+
+    ubicacion.append(
+      elemento("div","",
+        "Cajon: " + (p.cajon || "-")
+      ),
+      elemento("div","",
+        "Estante: " + (p.estante || "-")
+      )
+    );
+
+    inferior.append(stock,ubicacion);
+    tarjeta.append(inferior);
+
+    $("productos").append(tarjeta);
+
+  }
+
+  if(!filtrados.length){
+
+    $("productos").append(
+      elemento("div","aviso",
+        "No se encontraron productos."
+      )
+    );
+
+  }
+
+}
+
+function actualizarResumen(){
+
+  $("total").textContent = inventario.length;
+
+  $("existencias").textContent =
+    inventario.reduce(
+      (total,p)=>total + Number(p.cantidad || 0),
+      0
+    );
+
+  $("agotados").textContent =
+    inventario.filter(p=>Number(p.cantidad)<=0).length;
+
+  const anterior = $("categoria").value;
+
+  const categorias = [...new Set(
+    inventario.map(p=>p.categoria).filter(Boolean)
+  )].sort();
+
+  $("categoria").replaceChildren(
+    new Option("Todas las categorias","")
+  );
+
+  for(const categoria of categorias){
+
+    $("categoria").append(
+      new Option(categoria,categoria)
+    );
+
+  }
+
+  if(categorias.includes(anterior)){
+    $("categoria").value = anterior;
+  }
+
+}
+
+async function cargarInventario(){
+
+  $("actualizar").disabled = true;
+  $("contenido").hidden = true;
+  $("mensaje").textContent = "Cargando inventario...";
+
+  try{
+
+    const sesion = await fetch("/api/sesion",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(sesion.status === 401 || sesion.status === 403){
+      location.replace("/login.html");
+      return;
+    }
+
+    if(!sesion.ok){
+      throw new Error("Error de sesion");
+    }
+
+    const datosSesion = await sesion.json();
+
+    if(datosSesion.usuario?.rol !== "empleado"){
+      location.replace("/login.html");
+      return;
+    }
+
+    const respuesta = await fetch("/api/inventario",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(respuesta.status === 401 ||
+       respuesta.status === 403){
+
+      location.replace("/login.html");
+      return;
+
+    }
+
+    if(!respuesta.ok){
+      throw new Error("Error de inventario");
+    }
+
+    const datos = await respuesta.json();
+
+    if(!Array.isArray(datos)){
+      throw new Error("Respuesta invalida");
+    }
+
+    inventario = datos;
+
+    actualizarResumen();
+    mostrarProductos();
+
+    $("contenido").hidden = false;
+    $("mensaje").textContent = "";
+
+  }catch(error){
+
+    inventario = [];
+    $("productos").replaceChildren();
+    $("contenido").hidden = true;
+
+    $("mensaje").textContent =
+      "No se pudo cargar el inventario. Intenta actualizar.";
+
+  }finally{
+
+    $("actualizar").disabled = false;
+
+  }
+
+}
+
+$("buscar").addEventListener("input",mostrarProductos);
+$("categoria").addEventListener("change",mostrarProductos);
+$("disponibilidad").addEventListener("change",mostrarProductos);
+$("actualizar").addEventListener("click",cargarInventario);
+
+window.addEventListener("pageshow",cargarInventario);
+
+</script>
+
+</body>
+</html>
